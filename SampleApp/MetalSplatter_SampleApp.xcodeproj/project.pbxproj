@@ -444,18 +444,22 @@
 /* Begin XCSwiftPackageProductDependency section */
 		61791DFF2B415D3F00302B57 /* MetalSplatter */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 61791DFE2B415D3F00302B57;
 			productName = MetalSplatter;
 		};
 		61791E012B415D3F00302B57 /* SampleBoxRenderer */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 61791DFE2B415D3F00302B57;
 			productName = SampleBoxRenderer;
 		};
 		617E50C82B314C4800F99766 /* PLYIO */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 61791DFE2B415D3F00302B57;
 			productName = PLYIO;
 		};
 		617E50CA2B314C4800F99766 /* SplatIO */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 61791DFE2B415D3F00302B57;
 			productName = SplatIO;
 		};
 /* End XCSwiftPackageProductDependency section */

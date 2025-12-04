@@ -10,6 +10,9 @@ public struct ModelRendererViewportDescriptor {
 }
 
 public protocol ModelRenderer {
+    // Centroid (average position) of the model - useful for positioning camera inside rooms
+    var centroid: SIMD3<Float>? { get }
+
     func render(viewports: [ModelRendererViewportDescriptor],
                 colorTexture: MTLTexture,
                 colorStoreAction: MTLStoreAction,

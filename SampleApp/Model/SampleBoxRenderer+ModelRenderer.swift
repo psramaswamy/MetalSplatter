@@ -1,7 +1,11 @@
 import Metal
 import SampleBoxRenderer
+import simd
 
 extension SampleBoxRenderer: ModelRenderer {
+    // SampleBoxRenderer doesn't have splat data, so centroid is nil
+    public var centroid: SIMD3<Float>? { nil }
+
     public func render(viewports: [ModelRendererViewportDescriptor],
                        colorTexture: MTLTexture,
                        colorStoreAction: MTLStoreAction,

@@ -22,8 +22,11 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
 
     let inFlightSemaphore = DispatchSemaphore(value: Constants.maxSimultaneousRenders)
 
-    var lastRotationUpdateTimestamp: Date? = nil
-    var rotation: Angle = .zero
+    // Camera rotation angles controlled by touch gestures
+    // Yaw rotates around Y-axis (left/right look)
+    var yaw: Float = 0
+    // Pitch rotates around X-axis (up/down look)
+    var pitch: Float = 0
 
     var drawableSize: CGSize = .zero
 
@@ -66,34 +69,56 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
     }
 
     private var viewport: ModelRendererViewportDescriptor {
+        // Create perspective projection matrix
         let projectionMatrix = matrix_perspective_right_hand(fovyRadians: Float(Constants.fovy.radians),
                                                              aspectRatio: Float(drawableSize.width / drawableSize.height),
                                                              nearZ: 0.1,
                                                              farZ: 100.0)
 
-        let rotationMatrix = matrix4x4_rotation(radians: Float(rotation.radians),
-                                                axis: Constants.rotationAxis)
-        let translationMatrix = matrix4x4_translation(0.0, 0.0, Constants.modelCenterZ)
+        // Create rotation matrices from yaw (Y-axis) and pitch (X-axis)
+        // Yaw controls horizontal look (left/right) - rotates around world Y-axis
+        let yawMatrix = matrix4x4_rotation(radians: yaw, axis: SIMD3<Float>(0, 1, 0))
+        // Pitch controls vertical look (up/down) - rotates around camera's local X-axis
+        let pitchMatrix = matrix4x4_rotation(radians: pitch, axis: SIMD3<Float>(1, 0, 0))
+        // Combine rotations: yaw first (world Y), then pitch (local X)
+        // Matrix multiplication is right-to-left, so pitchMatrix * yawMatrix means:
+        // 1. First apply yaw (establish horizontal direction, floor stays level)
+        // 2. Then apply pitch (tilt up/down relative to that direction)
+        // This keeps the floor stable when looking up/down
+        let rotationMatrix = pitchMatrix * yawMatrix
+
+        // Determine camera translation based on whether we have centroid data (interior mode)
+        let translationMatrix: simd_float4x4
+        if Constants.useInteriorCamera, let centroid = modelRenderer?.centroid {
+            // Interior mode: Position camera at the centroid of the splat (inside the room)
+            translationMatrix = matrix4x4_translation(-centroid.x, -centroid.y, -centroid.z)
+        } else {
+            // Exterior mode: Position camera outside looking at the model
+            translationMatrix = matrix4x4_translation(0.0, 0.0, Constants.modelCenterZ)
+        }
+
         // Turn common 3D GS PLY files rightside-up. This isn't generally meaningful, it just
         // happens to be a useful default for the most common datasets at the moment.
         let commonUpCalibration = matrix4x4_rotation(radians: .pi, axis: SIMD3<Float>(0, 0, 1))
 
+        // Define viewport for Metal rendering
         let viewport = MTLViewport(originX: 0, originY: 0, width: drawableSize.width, height: drawableSize.height, znear: 0, zfar: 1)
 
+        // Combine all transformations into view matrix
         return ModelRendererViewportDescriptor(viewport: viewport,
                                                projectionMatrix: projectionMatrix,
                                                viewMatrix: translationMatrix * rotationMatrix * commonUpCalibration,
                                                screenSize: SIMD2(x: Int(drawableSize.width), y: Int(drawableSize.height)))
     }
 
-    private func updateRotation() {
-        let now = Date()
-        defer {
-            lastRotationUpdateTimestamp = now
-        }
-
-        guard let lastRotationUpdateTimestamp else { return }
-        rotation += Constants.rotationPerSecond * now.timeIntervalSince(lastRotationUpdateTimestamp)
+    /// Updates camera rotation based on touch drag gesture
+    /// - Parameters:
+    ///   - newYaw: Horizontal rotation angle in radians (left/right look)
+    ///   - newPitch: Vertical rotation angle in radians (up/down look), clamped to maxPitch
+    func setRotation(yaw newYaw: Float, pitch newPitch: Float) {
+        yaw = newYaw
+        // Clamp pitch to prevent camera from flipping over
+        pitch = max(-Constants.maxPitch, min(Constants.maxPitch, newPitch))
     }
 
     func draw(in view: MTKView) {
@@ -112,7 +137,7 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
             semaphore.signal()
         }
 
-        updateRotation()
+        // Camera rotation is now controlled via setRotation() from touch gestures
 
         do {
             try modelRenderer.render(viewports: [viewport],

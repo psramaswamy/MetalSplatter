@@ -180,6 +180,12 @@ public class SplatRenderer {
 
     public var splatCount: Int { splatBuffer.count }
 
+    // Centroid (average position) of all splats - useful for positioning camera inside rooms
+    public private(set) var centroid: SIMD3<Float>?
+
+    // Bounding box of all splats - min and max corners
+    public private(set) var boundingBox: (min: SIMD3<Float>, max: SIMD3<Float>)?
+
     var sorting = false
     var orderAndDepthTempSort: [SplatIndexAndDepth] = []
 
@@ -377,6 +383,39 @@ public class SplatRenderer {
         }
 
         splatBuffer.append(points.map { Splat($0) })
+
+        // Calculate centroid and bounding box after adding splats
+        updateCentroidAndBoundingBox()
+    }
+
+    // Recalculates centroid and bounding box from all splat positions
+    private func updateCentroidAndBoundingBox() {
+        guard splatBuffer.count > 0 else {
+            centroid = nil
+            boundingBox = nil
+            return
+        }
+
+        // Initialize bounding box with first splat position
+        var minPos = splatBuffer.values[0].position.simd
+        var maxPos = minPos
+        var sumPos = SIMD3<Float>.zero
+
+        // Iterate through all splats to calculate sum (for centroid) and min/max (for bounding box)
+        for i in 0..<splatBuffer.count {
+            let pos = splatBuffer.values[i].position.simd
+            sumPos += pos
+            minPos = SIMD3(x: min(minPos.x, pos.x), y: min(minPos.y, pos.y), z: min(minPos.z, pos.z))
+            maxPos = SIMD3(x: max(maxPos.x, pos.x), y: max(maxPos.y, pos.y), z: max(maxPos.z, pos.z))
+        }
+
+        // Calculate centroid as average of all positions
+        centroid = sumPos / Float(splatBuffer.count)
+        boundingBox = (min: minPos, max: maxPos)
+
+        if let centroid = self.centroid {
+            Self.log.info("Splat centroid: \(centroid), bounding box: \(minPos) to \(maxPos)")
+        }
     }
 
     public func add(_ point: SplatScenePoint) throws {
