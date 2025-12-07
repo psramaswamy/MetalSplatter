@@ -39,6 +39,12 @@ enum Constants {
     // Minimum scale limit for USDZ objects
     static let usdzMinScale: Float = 0.1
     // Maximum scale limit for USDZ objects
-    static let usdzMaxScale: Float = 5.0
+    static let usdzMaxScale: Float = 2.0
+
+    // Object Movement Settings
+    // Movement speed for object joystick (units per frame at max deflection)
+    static let objectJoystickMoveSpeed: Float = 0.08
+    // Movement speed for vertical slider (units per frame at max deflection)
+    static let objectVerticalSliderSpeed: Float = 0.25
 }
 

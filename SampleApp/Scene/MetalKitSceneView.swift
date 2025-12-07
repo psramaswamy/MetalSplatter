@@ -59,6 +59,11 @@ struct MetalKitSceneView: View {
     // Whether app is waiting for user to tap to place object
     @State private var isPlacementMode = false
 
+    // Object movement joystick state
+    @State private var objectJoystickPosition: CGPoint = .zero
+    // Vertical slider state for Y-axis movement
+    @State private var verticalSliderValue: Float = 0
+
     var body: some View {
         ZStack {
             // Main Metal view with gesture handling
@@ -80,7 +85,7 @@ struct MetalKitSceneView: View {
                     isPlacementMode = false
                 }
             )
-            // Camera rotation drag gesture
+            // Camera rotation drag gesture (always active)
             .gesture(buildCameraGesture())
             // Object manipulation gestures (scale + rotate)
             .gesture(buildObjectManipulationGesture())
@@ -92,6 +97,30 @@ struct MetalKitSceneView: View {
                     JoystickView(joystickPosition: $joystickPosition)
                         .padding(30)
                     Spacer()
+                }
+            }
+
+            // Object movement controls (bottom-right, only when object is placed)
+            if hasPlacedObject {
+                VStack {
+                    Spacer()
+                    // Horizontal slider for scale at bottom center
+                    HorizontalSlider(scaleValue: $objectScale)
+                        .padding(.bottom, 30)
+                }
+
+                VStack {
+                    Spacer()
+                    HStack(alignment: .bottom) {
+                        Spacer()
+                        // Vertical slider for Y-axis movement
+                        VerticalSlider(sliderValue: $verticalSliderValue)
+                            .padding(.bottom, 120)
+                        // Joystick for X/Z movement
+                        JoystickView(joystickPosition: $objectJoystickPosition)
+                            .padding(.bottom, 120)
+                            .padding(.trailing, 30)
+                    }
                 }
             }
 
@@ -112,6 +141,12 @@ struct MetalKitSceneView: View {
         }
         .onChange(of: joystickPosition) { newValue in
             updateCameraFromJoystick(newValue)
+        }
+        .onChange(of: objectJoystickPosition) { newValue in
+            updateObjectFromJoystick(newValue)
+        }
+        .onChange(of: verticalSliderValue) { newValue in
+            updateObjectVerticalPosition(newValue)
         }
         // File importer for USDZ files
         .fileImporter(
@@ -210,6 +245,25 @@ struct MetalKitSceneView: View {
         cameraOffset += right * Float(newValue.x) * moveSpeed
     }
 
+    /// Updates object position based on object joystick input
+    private func updateObjectFromJoystick(_ newValue: CGPoint) {
+        guard hasPlacedObject else { return }
+
+        // Apply joystick input to object position on X/Z plane (world space)
+        let moveSpeed = Constants.objectJoystickMoveSpeed
+        objectPosition.x += Float(newValue.x) * moveSpeed
+        objectPosition.z += Float(newValue.y) * moveSpeed
+    }
+
+    /// Updates object Y position based on vertical slider input
+    private func updateObjectVerticalPosition(_ newValue: Float) {
+        guard hasPlacedObject else { return }
+
+        // Apply slider input to object Y position
+        let moveSpeed = Constants.objectVerticalSliderSpeed
+        objectPosition.y += newValue * moveSpeed
+    }
+
     /// Handles USDZ file selection from file importer
     private func handleUSDZSelection(_ result: Result<URL, Error>) {
         switch result {
@@ -217,9 +271,9 @@ struct MetalKitSceneView: View {
             // Start security-scoped access to the file
             _ = url.startAccessingSecurityScopedResource()
             usdzURL = url
-            // Immediately place object at origin (camera centroid position)
-            // This makes it visible right away for testing
-            objectPosition = cameraOffset
+            // Place object at world origin (0, 0, 0)
+            // User can move it with the object joystick/slider
+            objectPosition = .zero
             hasPlacedObject = true
             isPlacementMode = false
         case .failure(let error):
