@@ -20,6 +20,9 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
     var model: ModelIdentifier?
     var modelRenderer: (any ModelRenderer)?
 
+    // USDZ renderer for placing 3D objects in the scene
+    var usdzRenderer: USDZRenderer?
+
     let inFlightSemaphore = DispatchSemaphore(value: Constants.maxSimultaneousRenders)
 
     // Camera rotation angles controlled by touch gestures
@@ -27,6 +30,9 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
     var yaw: Float = 0
     // Pitch rotates around X-axis (up/down look)
     var pitch: Float = 0
+
+    // Camera position offset from centroid (controlled by joystick)
+    var cameraOffset: SIMD3<Float> = .zero
 
     var drawableSize: CGSize = .zero
 
@@ -39,6 +45,11 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
         metalKitView.depthStencilPixelFormat = MTLPixelFormat.depth32Float
         metalKitView.sampleCount = 1
         metalKitView.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+
+        super.init()
+
+        // Initialize USDZ renderer for 3D object placement
+        self.usdzRenderer = USDZRenderer(device: device)
     }
 
     func load(_ model: ModelIdentifier?) async throws {
@@ -90,8 +101,9 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
         // Determine camera translation based on whether we have centroid data (interior mode)
         let translationMatrix: simd_float4x4
         if Constants.useInteriorCamera, let centroid = modelRenderer?.centroid {
-            // Interior mode: Position camera at the centroid of the splat (inside the room)
-            translationMatrix = matrix4x4_translation(-centroid.x, -centroid.y, -centroid.z)
+            // Interior mode: Position camera at centroid plus joystick offset
+            let cameraPos = centroid + cameraOffset
+            translationMatrix = matrix4x4_translation(-cameraPos.x, -cameraPos.y, -cameraPos.z)
         } else {
             // Exterior mode: Position camera outside looking at the model
             translationMatrix = matrix4x4_translation(0.0, 0.0, Constants.modelCenterZ)
@@ -121,6 +133,12 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
         pitch = max(-Constants.maxPitch, min(Constants.maxPitch, newPitch))
     }
 
+    /// Updates camera position offset from joystick input
+    /// - Parameter offset: Position offset in world space (added to centroid)
+    func setCameraOffset(_ offset: SIMD3<Float>) {
+        cameraOffset = offset
+    }
+
     func draw(in view: MTKView) {
         guard let modelRenderer else { return }
         guard let drawable = view.currentDrawable else { return }
@@ -137,8 +155,7 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
             semaphore.signal()
         }
 
-        // Camera rotation is now controlled via setRotation() from touch gestures
-
+        // PASS 1: Render splat scene (clears buffers and renders gaussian splats)
         do {
             try modelRenderer.render(viewports: [viewport],
                                      colorTexture: view.multisampleColorTexture ?? drawable.texture,
@@ -148,7 +165,29 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
                                      renderTargetArrayLength: 0,
                                      to: commandBuffer)
         } catch {
-            Self.log.error("Unable to render scene: \(error.localizedDescription)")
+            Self.log.error("Unable to render splat scene: \(error.localizedDescription)")
+        }
+
+        // PASS 2: Render USDZ object on top (if present)
+        // Uses load action to preserve splat rendering, composites on top
+        if let usdzRenderer = usdzRenderer, usdzRenderer.hasObject {
+            // Calculate camera position (same as splat renderer uses)
+            let cameraPosition: SIMD3<Float>
+            if Constants.useInteriorCamera, let centroid = modelRenderer.centroid {
+                cameraPosition = centroid + cameraOffset
+            } else {
+                cameraPosition = SIMD3<Float>(0, 0, -Constants.modelCenterZ)
+            }
+
+            usdzRenderer.render(
+                viewport: viewport,
+                colorTexture: view.multisampleColorTexture ?? drawable.texture,
+                depthTexture: view.depthStencilTexture,
+                cameraPosition: cameraPosition,
+                cameraYaw: yaw,
+                cameraPitch: pitch,
+                to: commandBuffer
+            )
         }
 
         commandBuffer.present(drawable)
@@ -158,6 +197,76 @@ class MetalKitSceneRenderer: NSObject, MTKViewDelegate {
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         drawableSize = size
+    }
+
+    // MARK: - USDZ Object Management
+
+    /// Loads a USDZ file for placement in the scene
+    /// - Parameter url: File URL to the USDZ file
+    func loadUSDZ(from url: URL) throws {
+        try usdzRenderer?.load(from: url)
+    }
+
+    /// Clears the currently placed USDZ object
+    func clearUSDZ() {
+        usdzRenderer?.clear()
+    }
+
+    /// Sets the world position of the USDZ object
+    /// - Parameter position: World-space position
+    func setUSDZPosition(_ position: SIMD3<Float>) {
+        usdzRenderer?.position = position
+    }
+
+    /// Sets the Y-axis rotation of the USDZ object
+    /// - Parameter rotation: Rotation angle in radians
+    func setUSDZRotation(_ rotation: Float) {
+        usdzRenderer?.rotation = rotation
+    }
+
+    /// Sets the uniform scale of the USDZ object
+    /// - Parameter scale: Scale factor (clamped to min/max limits)
+    func setUSDZScale(_ scale: Float) {
+        let clampedScale = max(Constants.usdzMinScale, min(Constants.usdzMaxScale, scale))
+        usdzRenderer?.scale = clampedScale
+    }
+
+    /// Converts a screen tap location to a world-space position for object placement
+    /// Places the object at a fixed distance along the camera ray
+    /// - Parameters:
+    ///   - point: Screen-space tap location
+    ///   - size: View size for coordinate normalization
+    /// - Returns: World-space position for object placement
+    func worldPositionForTap(at point: CGPoint, in size: CGSize) -> SIMD3<Float> {
+        // Calculate normalized device coordinates (-1 to 1)
+        let ndcX = Float((2.0 * point.x / size.width) - 1.0)
+        let ndcY = Float(1.0 - (2.0 * point.y / size.height))
+
+        // Get camera position from inverse view matrix
+        let viewMatrixInverse = viewport.viewMatrix.inverse
+        let cameraPos = SIMD3<Float>(
+            viewMatrixInverse.columns.3.x,
+            viewMatrixInverse.columns.3.y,
+            viewMatrixInverse.columns.3.z
+        )
+
+        // Calculate inverse view-projection matrix for unprojection
+        let viewProjInverse = (viewport.projectionMatrix * viewport.viewMatrix).inverse
+
+        // Unproject point from clip space to world space
+        let clipSpace = SIMD4<Float>(ndcX, ndcY, 0.5, 1.0)
+        let worldSpace = viewProjInverse * clipSpace
+        let worldPoint = SIMD3<Float>(
+            worldSpace.x / worldSpace.w,
+            worldSpace.y / worldSpace.w,
+            worldSpace.z / worldSpace.w
+        )
+
+        // Calculate ray direction from camera to unprojected point
+        let rayDirection = simd_normalize(worldPoint - cameraPos)
+
+        // Place object at fixed distance along the ray
+        return cameraPos + rayDirection * Constants.usdzPlacementDistance
     }
 }
 

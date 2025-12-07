@@ -22,6 +22,9 @@
 		61791E102B41688000302B57 /* MetalKitSceneRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E0E2B41685800302B57 /* MetalKitSceneRenderer.swift */; };
 		61791E132B416DD700302B57 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E112B416DCF00302B57 /* Constants.swift */; };
 		61791E162B42297B00302B57 /* MetalKitSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E142B42294700302B57 /* MetalKitSceneView.swift */; };
+		61791E172B42297B00302B58 /* JoystickView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E152B42294700302B58 /* JoystickView.swift */; };
+		61791E182B42297B00302B59 /* USDZRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E162B42294700302B59 /* USDZRenderer.swift */; };
+		61791E192B42297B00302B60 /* ObjectControlsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61791E172B42294700302B60 /* ObjectControlsOverlay.swift */; };
 		617E50C92B314C4800F99766 /* PLYIO in Frameworks */ = {isa = PBXBuildFile; productRef = 617E50C82B314C4800F99766 /* PLYIO */; };
 		617E50CB2B314C4800F99766 /* SplatIO in Frameworks */ = {isa = PBXBuildFile; productRef = 617E50CA2B314C4800F99766 /* SplatIO */; };
 /* End PBXBuildFile section */
@@ -41,6 +44,9 @@
 		61791E0E2B41685800302B57 /* MetalKitSceneRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MetalKitSceneRenderer.swift; sourceTree = "<group>"; };
 		61791E112B416DCF00302B57 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
 		61791E142B42294700302B57 /* MetalKitSceneView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MetalKitSceneView.swift; sourceTree = "<group>"; };
+		61791E152B42294700302B58 /* JoystickView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = JoystickView.swift; sourceTree = "<group>"; };
+		61791E162B42294700302B59 /* USDZRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = USDZRenderer.swift; sourceTree = "<group>"; };
+		61791E172B42294700302B60 /* ObjectControlsOverlay.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ObjectControlsOverlay.swift; sourceTree = "<group>"; };
 		617E50B02B314BE200F99766 /* MetalSplatter SampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MetalSplatter SampleApp.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -75,8 +81,11 @@
 			children = (
 				610347D82B46861E00693CE3 /* ContentStageConfiguration.swift */,
 				61791DF72B41551F00302B57 /* ContentView.swift */,
+				61791E152B42294700302B58 /* JoystickView.swift */,
 				61791E0E2B41685800302B57 /* MetalKitSceneRenderer.swift */,
 				61791E142B42294700302B57 /* MetalKitSceneView.swift */,
+				61791E172B42294700302B60 /* ObjectControlsOverlay.swift */,
+				61791E162B42294700302B59 /* USDZRenderer.swift */,
 				61791E0C2B41683500302B57 /* VisionSceneRenderer.swift */,
 			);
 			path = Scene;
@@ -217,6 +226,9 @@
 				61791DCF2B41544300302B57 /* Assets.xcassets in Sources */,
 				61791E132B416DD700302B57 /* Constants.swift in Sources */,
 				61791E162B42297B00302B57 /* MetalKitSceneView.swift in Sources */,
+				61791E172B42297B00302B58 /* JoystickView.swift in Sources */,
+				61791E182B42297B00302B59 /* USDZRenderer.swift in Sources */,
+				61791E192B42297B00302B60 /* ObjectControlsOverlay.swift in Sources */,
 				610347DC2B46875A00693CE3 /* ContentStageConfiguration.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
